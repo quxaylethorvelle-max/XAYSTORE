@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Admin - XAYSTORE</title>
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #eee5d9;
+  color: #49372b;
+}
+header {
+  background: #604735;
+  color: white;
+  padding: 20px;
+}
+main { padding: 20px; }
+.card {
+  background: #fffaf3;
+  padding: 18px;
+  margin-bottom: 15px;
+  border-radius: 14px;
+}
+button {
+  background: #604735;
+  color: white;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>XAYSTORE ADMIN</h2>
+  <p>Dashboard Pengelolaan Pesanan</p>
+  <button id="logout">LOGOUT</button>
+</header>
+
+<main>
+  <div class="card">
+    <h3>Selamat Datang, Admin!</h3>
+    <p id="status">Memeriksa akses...</p>
+  </div>
+
+  <div class="card">
+    <h3>Daftar Pesanan</h3>
+    <p id="orders">Memuat pesanan...</p>
+  </div>
+</main>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const status = document.getElementById('status');
+const orders = document.getElementById('orders');
+
+async function loadDashboard() {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData.session?.user;
+
+  if (!user) {
+    window.location.href = './index.html';
+    return;
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError || profile?.role !== 'admin') {
+    await supabase.auth.signOut();
+    window.location.href = './index.html';
+    return;
+  }
+
+  status.textContent = 'Akses admin terverifikasi.';
+
+  const { data, error } = await supabase
+    .from('orders')
+    .select('order_number, customer_name, status, created_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    orders.textContent = 'Gagal memuat pesanan. Periksa izin database.';
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    orders.textContent = 'Belum ada pesanan.';
+    return;
+  }
+
+  orders.innerHTML = data.map(order => `
+    <div style="border-top:1px solid #c8b6a5;padding:12px 0">
+      <b>${escapeHTML(order.order_number)}</b><br>
+      Pelanggan: ${escapeHTML(order.customer_name || '-')}<br>
+      Status: ${escapeHTML(order.status || '-')}<br>
+      Tanggal: ${new Date(order.created_at).toLocaleString('id-ID')}
+    </div>
+  `).join('');
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;',
+    '"':'&quot;', "'":'&#39;'
+  })[char]);
+}
+
+document.getElementById('logout').addEventListener('click', async () => {
+  await supabase.auth.signOut();
+  window.location.href = './index.html';
+});
+
+loadDashboard();
+</script>
+
+</body>
+</html>
