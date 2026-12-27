@@ -1,3 +1,2 @@
-
-export const SUPABASE_URL = "https://github.com/quxaylethorvelle-max/xaystore";
-export const SUPABASE_ANON_KEY = "https://mcerzophcwbmcjmcbvpr.supabase.co/rest/v1/";
+export const SUPABASE_URL = "https://mcerzophcwbmcjmcbvpr.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_UFVJxacMNK638jgYyYZEqw_Q5JKhChB";
