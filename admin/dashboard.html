@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard XAYSTORE</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eee5d9;
+  color: #49372b;
+  padding: 20px;
+}
+h1 { text-align: center; }
+.card {
+  background: white;
+  padding: 15px;
+  margin: 12px 0;
+  border-radius: 12px;
+}
+</style>
+</head>
+<body>
+
+<h1>Dashboard XAYSTORE</h1>
+<p id="message">Memuat pesanan...</p>
+<div id="orders"></div>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const message = document.getElementById('message');
+const ordersBox = document.getElementById('orders');
+
+async function loadDashboard() {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData.session?.user;
+
+  if (!user) {
+    message.textContent = 'Silakan login admin terlebih dahulu.';
+    return;
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError || profile?.role !== 'admin') {
+    message.textContent = 'Akses admin tidak ditemukan.';
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from('orders')
+    .select('order_number, customer_name, item_name_snapshot, status, queue_type, created_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    message.textContent = 'Gagal memuat pesanan: ' + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    message.textContent = 'Belum ada pesanan masuk.';
+    return;
+  }
+
+  message.textContent = 'Daftar pesanan: ' + data.length;
+
+  data.forEach(order => {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const details = [
+      'Nomor: ' + (order.order_number || '-'),
+      'Pelanggan: ' + (order.customer_name || '-'),
+      'Pesanan: ' + (order.item_name_snapshot || '-'),
+      'Status: ' + (order.status || '-'),
+      'Antrian: ' + (order.queue_type || '-')
+    ];
+
+    details.forEach(line => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      card.appendChild(p);
+    });
+
+    ordersBox.appendChild(card);
+  });
+}
+
+loadDashboard();
+</script>
+
+</body>
+</html>
